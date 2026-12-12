@@ -18,3 +18,7 @@ token.txt
 .vscode/
 .idea/
 *.swp
+
+# Token di test generati in locale
+server/test_tk/
+tk.*.txt
