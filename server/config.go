@@ -1,14 +1,14 @@
 package main
 
 import (
-	"crypto/rand"
-	"encoding/base64"
 	"errors"
 	"fmt"
 	"io/fs"
 	"net"
+	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -31,6 +31,11 @@ type Config struct {
 	MaxBodyMB int `toml:"max_body_mb"`
 	// Secondi di attesa dell'IP Tailscale all'avvio (utile se il server parte prima di Tailscale).
 	TailscaleWait int `toml:"tailscale_wait"`
+	// Durata dei token personali in giorni (AC_TOKEN_DAYS ha la precedenza).
+	TokenDays int `toml:"token_days"`
+	// Indirizzo base dei link di attivazione, es. "http://pc-fabio:7777" (PUBLIC_URL ha la precedenza).
+	// Vuoto = indirizzo Tailscale (o locale) su cui ascolta il server. Mai preso dalla richiesta.
+	PublicURL string `toml:"public_url"`
 }
 
 const defaultConfig = `# Configurazione del server Area Capture
@@ -48,9 +53,16 @@ port = 7777
 # Con host = "tailscale" o un IP preciso, ascolta anche su 127.0.0.1
 localhost = true
 
-# Token condiviso con l'estensione e con il plugin di Claude Code.
-# Vuoto = generato al primo avvio e salvato in <data_dir>/token.txt
-# (la variabile d'ambiente AC_TOKEN, se presente, ha la precedenza)
+# Durata dei token personali, in giorni (variabile AC_TOKEN_DAYS)
+token_days = 60
+
+# Indirizzo base dei link di attivazione per i tester, es. "http://pc-fabio:7777"
+# (variabile PUBLIC_URL). Vuoto = l'indirizzo Tailscale su cui ascolta il server.
+public_url = ""
+
+# VECCHIO token condiviso (prima della 0.4). Viene accettato, come admin, solo se avvii
+# il server con la variabile d'ambiente LEGACY_TOKEN=true. Vuoto = <data_dir>/token.txt
+# (la variabile AC_TOKEN, se presente, ha la precedenza)
 token = ""
 
 # Cartella delle segnalazioni ("~" = cartella home)
@@ -100,6 +112,26 @@ func loadConfig(path string) (*Config, bool, error) {
 	if cfg.MaxBodyMB <= 0 {
 		cfg.MaxBodyMB = 250
 	}
+	if v := strings.TrimSpace(os.Getenv("AC_TOKEN_DAYS")); v != "" {
+		d, err := strconv.Atoi(v)
+		if err != nil {
+			return nil, false, fmt.Errorf("AC_TOKEN_DAYS non valido: %q", v)
+		}
+		cfg.TokenDays = d
+	}
+	if cfg.TokenDays <= 0 || cfg.TokenDays > 3650 {
+		return nil, false, fmt.Errorf("durata dei token non valida: %d giorni", cfg.TokenDays)
+	}
+	if v := strings.TrimSpace(os.Getenv("PUBLIC_URL")); v != "" {
+		cfg.PublicURL = v
+	}
+	cfg.PublicURL = strings.TrimRight(strings.TrimSpace(cfg.PublicURL), "/")
+	if cfg.PublicURL != "" {
+		u, err := url.Parse(cfg.PublicURL)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+			return nil, false, fmt.Errorf("public_url / PUBLIC_URL non valido: %q", cfg.PublicURL)
+		}
+	}
 	cfg.DataDir = expandHome(cfg.DataDir)
 	if !filepath.IsAbs(cfg.DataDir) {
 		// Percorso relativo: rispetto alla cartella del file di configurazione
@@ -121,26 +153,26 @@ func expandHome(p string) string {
 	return p
 }
 
-func loadToken(cfg *Config) (string, string, error) {
+// legacyEnabled dice se il vecchio token condiviso è ancora ammesso (solo con LEGACY_TOKEN=true).
+func legacyEnabled() bool {
+	v := strings.ToLower(strings.TrimSpace(os.Getenv("LEGACY_TOKEN")))
+	return v == "true" || v == "1" || v == "yes"
+}
+
+// loadLegacyToken legge il vecchio token condiviso (AC_TOKEN, poi token nel TOML, poi token.txt).
+// Non ne genera più uno nuovo.
+func loadLegacyToken(cfg *Config) (string, string) {
 	if t := strings.TrimSpace(os.Getenv("AC_TOKEN")); t != "" {
-		return t, "variabile AC_TOKEN", nil
+		return t, "variabile AC_TOKEN"
 	}
 	if t := strings.TrimSpace(cfg.Token); t != "" {
-		return t, "file di configurazione", nil
+		return t, "file di configurazione"
 	}
 	file := filepath.Join(cfg.DataDir, "token.txt")
 	if b, err := os.ReadFile(file); err == nil && strings.TrimSpace(string(b)) != "" {
-		return strings.TrimSpace(string(b)), file, nil
+		return strings.TrimSpace(string(b)), file
 	}
-	buf := make([]byte, 24)
-	if _, err := rand.Read(buf); err != nil {
-		return "", "", err
-	}
-	t := base64.RawURLEncoding.EncodeToString(buf)
-	if err := os.WriteFile(file, []byte(t+"\n"), 0o600); err != nil {
-		return "", "", err
-	}
-	return t, file + " (appena generato)", nil
+	return "", ""
 }
 
 // tailscaleIPv4 cerca un indirizzo nel blocco CGNAT 100.64.0.0/10 usato da Tailscale.
