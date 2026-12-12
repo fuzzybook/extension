@@ -1,0 +1,20 @@
+# Binari compilati e archivi
+server/dist/
+*.exe
+*.zip
+/server/area-capture-server
+
+# Dipendenze
+node_modules/
+
+# Segreti e dati locali
+token.txt
+.env
+.env.*
+*.local.toml
+
+# Editor / OS
+.DS_Store
+.vscode/
+.idea/
+*.swp

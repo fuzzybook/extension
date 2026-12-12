@@ -1,0 +1,28 @@
+# Configurazione del server Area Capture
+# Modifica e riavvia il server per applicare.
+
+# Dove ascoltare:
+#   "tailscale"  solo sull'indirizzo Tailscale (100.x) di questa macchina  (consigliato)
+#   "0.0.0.0"    su tutte le interfacce (rete locale compresa: il token resta obbligatorio)
+#   "100.101.102.103" o un altro IP preciso
+host = "tailscale"
+
+# Porta TCP
+port = 7777
+
+# Con host = "tailscale" o un IP preciso, ascolta anche su 127.0.0.1
+localhost = true
+
+# Token condiviso con l'estensione e con il plugin di Claude Code.
+# Vuoto = generato al primo avvio e salvato in <data_dir>/token.txt
+# (la variabile d'ambiente AC_TOKEN, se presente, ha la precedenza)
+token = ""
+
+# Cartella delle segnalazioni ("~" = cartella home)
+data_dir = "~/.area-capture"
+
+# Dimensione massima di un invio in MB (i video WebM occupano spazio)
+max_body_mb = 250
+
+# Secondi di attesa dell'indirizzo Tailscale all'avvio
+tailscale_wait = 60
