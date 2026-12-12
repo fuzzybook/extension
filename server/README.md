@@ -1,4 +1,4 @@
-# Area Capture server in Go (v0.3.0)
+# Area Capture server in Go (v0.3.1)
 
 Riscrittura in Go del server Node: stesso comportamento, stessi endpoint, stessi strumenti MCP
 e stesso formato dei dati, quindi le segnalazioni già ricevute dal server Node restano valide.
@@ -21,7 +21,9 @@ xattr -d com.apple.quarantine area-capture-server-darwin-arm64   # solo macOS, s
 ```
 
 Al primo avvio crea `area-capture.toml` **accanto all'eseguibile** e stampa il token
-(salvato in `~/.area-capture/token.txt`). Per usare un altro file: `-config /percorso/file.toml`
+(salvato in `~/.area-capture/token.txt`). A ogni avvio stampa anche la riga da incollare nel campo
+**Configurazione del server** del popup dell'estensione, per esempio
+`{"url":"http://100.101.102.103:7777","token":"…"}`. Per usare un altro file: `-config /percorso/file.toml`
 (oppure la variabile `AC_CONFIG`).
 
 ## Configurazione (area-capture.toml)

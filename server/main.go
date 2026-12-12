@@ -28,7 +28,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-const Version = "0.3.0"
+const Version = "0.3.1"
 
 func logf(format string, a ...any) { log.Printf(format, a...) }
 
@@ -206,6 +206,8 @@ func main() {
 		logf("Token: (da %s)", tokenFrom)
 	}
 
+	printExtensionConfig(addrs, token)
+
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
 	select {
@@ -214,4 +216,40 @@ func main() {
 	case err := <-errc:
 		log.Fatal(err)
 	}
+}
+
+// printExtensionConfig stampa la riga JSON da incollare nel campo "Configurazione del server"
+// del popup dell'estensione: preferisce l'indirizzo Tailscale a quello locale.
+func printExtensionConfig(addrs []string, token string) {
+	url := ""
+	for _, a := range addrs {
+		host, port, err := net.SplitHostPort(a)
+		if err != nil {
+			continue
+		}
+		if host == "0.0.0.0" || host == "::" {
+			if ip := tailscaleIPv4(); ip != nil {
+				host = ip.String()
+			} else if h, err := os.Hostname(); err == nil {
+				host = h
+			}
+		}
+		u := "http://" + net.JoinHostPort(host, port)
+		if ip := net.ParseIP(host); ip != nil && ip.IsLoopback() {
+			if url == "" {
+				url = u
+			}
+			continue
+		}
+		url = u
+		break
+	}
+	b, _ := json.Marshal(struct {
+		URL   string `json:"url"`
+		Token string `json:"token"`
+	}{url, token})
+	fmt.Println()
+	fmt.Println("Configurazione per l'estensione (copia e incolla nel popup):")
+	fmt.Println(string(b))
+	fmt.Println()
 }
