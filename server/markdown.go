@@ -289,6 +289,9 @@ var brackets = strings.NewReplacer("[", "", "]", "")
 
 func reportMarkdown(r *Report) string {
 	out := []string{"# Segnalazioni UI — " + r.ID, ""}
+	if a := r.authorLine(); a != "" {
+		out = append(out, "Inviate da: "+a, "")
+	}
 	if r.Note != "" {
 		out = append(out, "## Note generali", "", r.Note, "")
 	}

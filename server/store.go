@@ -27,9 +27,31 @@ import (
 type Report struct {
 	ID         string  `json:"id"`
 	ReceivedAt string  `json:"receivedAt"`
-	From       string  `json:"from"`
+	From       string  `json:"from"` // username dell'autore (dai claim verificati del token)
+	Author     *Author `json:"author,omitempty"`
 	Note       string  `json:"note"`
 	Items      []*Item `json:"items"`
+}
+
+// Author è l'autore dell'invio, preso dai claim verificati del token e mai dal corpo della richiesta.
+type Author struct {
+	Sub      string `json:"sub"`
+	Username string `json:"username"`
+	Email    string `json:"email,omitempty"`
+	Role     string `json:"role"`
+	JTI      string `json:"jti"`
+}
+
+// authorLine descrive l'autore per list_annotations e get_annotation.
+func (r *Report) authorLine() string {
+	if r.Author == nil {
+		return r.From // report salvati prima della 0.4: campo libero mandato dall'estensione
+	}
+	s := r.Author.Username
+	if r.Author.Email != "" {
+		s += " <" + r.Author.Email + ">"
+	}
+	return s
 }
 
 type Item struct {
@@ -82,7 +104,7 @@ type Resolution struct {
 
 // Pacchetto inviato dall'estensione
 type incoming struct {
-	From     string      `json:"from"`
+	// "from" mandato dall'estensione viene ignorato: l'autore viene dal token
 	Note     string      `json:"note"`
 	Captures []inCapture `json:"captures"`
 }
@@ -313,7 +335,10 @@ func cleanEvent(e map[string]any) map[string]any {
 }
 
 // Save salva un pacchetto ricevuto dall'estensione.
-func (s *Store) Save(in *incoming) (*Report, error) {
+func (s *Store) Save(in *incoming, by *Principal) (*Report, error) {
+	if by == nil {
+		return nil, errors.New("autore mancante")
+	}
 	if len(in.Captures) == 0 {
 		return nil, errors.New("nessuna segnalazione nel pacchetto")
 	}
@@ -415,7 +440,9 @@ func (s *Store) Save(in *incoming) (*Report, error) {
 	}
 	r := &Report{
 		ID: id, ReceivedAt: time.Now().UTC().Format("2006-01-02T15:04:05.000Z"),
-		From: clip(in.From, 200), Note: clip(in.Note, 20000), Items: items,
+		From:   by.Username,
+		Author: &Author{Sub: by.Sub, Username: by.Username, Email: by.Email, Role: by.Role, JTI: by.JTI},
+		Note:   clip(in.Note, 20000), Items: items,
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()

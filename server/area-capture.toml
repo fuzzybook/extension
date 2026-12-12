@@ -13,9 +13,16 @@ port = 7777
 # Con host = "tailscale" o un IP preciso, ascolta anche su 127.0.0.1
 localhost = true
 
-# Token condiviso con l'estensione e con il plugin di Claude Code.
-# Vuoto = generato al primo avvio e salvato in <data_dir>/token.txt
-# (la variabile d'ambiente AC_TOKEN, se presente, ha la precedenza)
+# Durata dei token personali, in giorni (variabile AC_TOKEN_DAYS)
+token_days = 60
+
+# Indirizzo base dei link di attivazione per i tester, es. "http://pc-fabio:7777"
+# (variabile PUBLIC_URL). Vuoto = l'indirizzo Tailscale su cui ascolta il server.
+public_url = ""
+
+# VECCHIO token condiviso (prima della 0.4). Viene accettato, come admin, solo se avvii
+# il server con la variabile d'ambiente LEGACY_TOKEN=true. Vuoto = <data_dir>/token.txt
+# (la variabile AC_TOKEN, se presente, ha la precedenza)
 token = ""
 
 # Cartella delle segnalazioni ("~" = cartella home)
