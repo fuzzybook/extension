@@ -1,0 +1,25 @@
+{
+  "name": "area-capture",
+  "displayName": "Area Capture",
+  "version": "0.2.0",
+  "description": "Collega Claude Code al server Area Capture: elenca le segnalazioni UI (screenshot + commento + dati pagina) e le corregge nel codice",
+  "author": { "name": "Fabio" },
+  "license": "MIT",
+  "keywords": ["ui", "screenshot", "bug-report", "tailscale"],
+  "userConfig": {
+    "server_url": {
+      "type": "string",
+      "title": "Indirizzo del server Area Capture",
+      "description": "URL del server nella tailnet, senza /mcp finale. Es. http://pc-fabio:7777 oppure http://100.101.102.103:7777",
+      "required": true,
+      "default": "http://127.0.0.1:7777"
+    },
+    "token": {
+      "type": "string",
+      "title": "Token del server",
+      "description": "Lo stesso token impostato sul server (AC_TOKEN o il file token.txt)",
+      "required": true,
+      "sensitive": true
+    }
+  }
+}

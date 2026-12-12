@@ -1,68 +1,66 @@
-# Area Capture server in Go (v0.3.0)
+# Area Capture → Markdown (v0.7.1)
 
-Riscrittura in Go del server Node: stesso comportamento, stessi endpoint, stessi strumenti MCP
-e stesso formato dei dati, quindi le segnalazioni già ricevute dal server Node restano valide.
-È un solo eseguibile, senza Node né `npm install`.
+Estensione Chrome (Manifest V3) per selezionare un'area di una pagina, salvarne l'immagine,
+aggiungere un commento ed esportare tutto in un file Markdown da passare a un code agent.
 
-## Avvio
-Prendi l'eseguibile per il tuo sistema da `dist/`:
+## Installazione
+1. Estrai lo zip in una cartella.
+2. Apri `chrome://extensions`, attiva **Modalità sviluppatore**.
+3. **Carica estensione non pacchettizzata** → scegli la cartella `area-capture`.
 
-| Sistema | File |
-|---|---|
-| macOS Apple Silicon | `area-capture-server-darwin-arm64` |
-| macOS Intel | `area-capture-server-darwin-amd64` |
-| Linux x86-64 / ARM | `area-capture-server-linux-amd64` / `-linux-arm64` |
-| Windows | `area-capture-server-windows-amd64.exe` |
+## Due modalità di cattura
+- **Cattura area** (`Alt+Shift+S`): trascini un rettangolo sulla pagina.
+- **Cattura elemento** (`Alt+Shift+E`): passando il mouse l'elemento sotto il cursore si evidenzia in arancione
+  con tag, classi e dimensioni; `↑` passa all'elemento padre, `↓` torna al figlio, clic (o `Invio`) cattura.
+  Il ritaglio segue esattamente i bordi dell'elemento; se è più grande dello schermo viene presa la parte visibile.
+  Durante la scelta i clic non arrivano alla pagina (non si attivano pulsanti o link).
 
-```bash
-chmod +x area-capture-server-darwin-arm64          # macOS/Linux
-xattr -d com.apple.quarantine area-capture-server-darwin-arm64   # solo macOS, se blocca l'avvio
-./area-capture-server-darwin-arm64
-```
+## Registrazione video (prova)
+- **Registra video** nel popup (o `Alt+Shift+R`) avvia la registrazione della scheda: in basso a sinistra compare
+  l'indicatore ● REC con il tempo, il numero di azioni e il pulsante **Stop** (si ferma anche dal popup o con `Alt+Shift+R`).
+- Durante la registrazione viene salvato un **log delle azioni**: clic (selettore, testo, coordinate), valori inseriti
+  (password e campi tipo carta/IBAN/OTP mascherati), tasti Invio/Esc/Tab, scroll e cambi di pagina, con il tempo.
+- Vengono presi fino a 12 **fotogrammi chiave** (inizio, dopo ogni clic con un cerchio rosso sul punto, cambio pagina, fine).
+- Allo stop si apre la finestra del commento. Nel .zip: `video/cattura-NN.webm`, `img/cattura-NN-fKK.png` e il log nel .md.
+  Nel .md incorporato ci sono fotogrammi e log ma non il video.
+- Limiti: formato WebM (niente MP4), durata massima 5 minuti, niente audio. L'indicatore REC compare nel video.
+  Se si cambia dominio durante la registrazione il video continua ma il log può fermarsi; in quel caso la cattura
+  viene salvata senza commento.
 
-Al primo avvio crea `area-capture.toml` **accanto all'eseguibile** e stampa il token
-(salvato in `~/.area-capture/token.txt`). Per usare un altro file: `-config /percorso/file.toml`
-(oppure la variabile `AC_CONFIG`).
+## Uso
+1. Clicca l'icona → **Seleziona area** (oppure `Alt+Shift+S`).
+2. Trascina sull'area da segnalare (`Esc` annulla).
+3. Scegli il tipo (Bug / Modifica / Testo / Nota), scrivi il commento, **Salva cattura** (`Ctrl+Invio`). **Copia immagine** mette il ritaglio negli appunti.
+4. Ripeti anche su altre pagine: le catture si accumulano (il numero appare sull'icona).
+5. Dal popup: note generali opzionali → **Esporta file** oppure **Invia a Claude Code**.
 
-## Configurazione (area-capture.toml)
-```toml
-host = "tailscale"        # "tailscale" = solo IP 100.x · "0.0.0.0" = tutte le interfacce · oppure un IP
-port = 7777
-localhost = true          # con "tailscale" o un IP, ascolta anche su 127.0.0.1
-token = ""                # vuoto = generato in <data_dir>/token.txt; AC_TOKEN ha la precedenza
-data_dir = "~/.area-capture"
-max_body_mb = 250
-tailscale_wait = 60       # secondi di attesa dell'IP Tailscale all'avvio
-```
-- Con `host = "tailscale"` il server cerca l'indirizzo 100.x di questa macchina. Se Tailscale non
-  è ancora connesso aspetta fino a `tailscale_wait` secondi (utile quando parte all'avvio del PC).
-- Con `host = "0.0.0.0"` ascolta su tutte le interfacce, rete locale compresa. Il token resta
-  obbligatorio e all'avvio viene stampato anche l'indirizzo Tailscale da usare.
-- Una chiave scritta male (es. `porta`) blocca l'avvio con un errore chiaro.
+## Invia a Claude Code (novità v0.5)
+Invece di scaricare lo zip, le catture vanno al server Area Capture (vedi `area-capture-server`),
+raggiungibile via Tailscale, e Claude Code le legge con il plugin `area-capture`.
+1. Nel popup apri **Collegamento a Claude Code** e incolla nel campo **Configurazione del server**
+   la riga JSON che il server stampa all'avvio, es. `{"url":"http://pc-fabio:7777","token":"…"}`,
+   poi **Salva e prova**. Chrome chiede il permesso di contattare solo quell'indirizzo.
+2. **Invia a Claude Code** manda tutte le catture con le note generali. Con
+   "Svuota le catture dopo l'invio" attivo, la lista si svuota a invio riuscito.
+3. In Claude Code: `/area-capture:correggi-segnalazioni`.
 
-## Endpoint e strumenti MCP
-Identici al server Node: `POST /mcp`, `POST /api/reports`, `GET /api/ping`, `GET /health`;
-strumenti `list_annotations`, `get_annotation` (screenshot o fino a 8 fotogrammi dei video), `mark_done`.
-L'estensione e il plugin di Claude Code non cambiano: punta solo indirizzo e porta giusti.
+## Formato immagine
+Nel popup scegli PNG (predefinito, senza perdita) o JPG (qualità 90%, file più leggeri). Lo screenshot visibile viene ritagliato su un canvas grande quanto la selezione e convertito nel formato scelto.
 
-## Tenerlo sempre acceso
-- **Linux (systemd)**, `~/.config/systemd/user/area-capture.service`:
-  ```ini
-  [Unit]
-  Description=Area Capture server
-  After=network-online.target tailscaled.service
-  [Service]
-  ExecStart=/opt/area-capture/area-capture-server-linux-amd64
-  Restart=on-failure
-  [Install]
-  WantedBy=default.target
-  ```
-  poi `systemctl --user enable --now area-capture`.
-- **macOS**: un LaunchAgent in `~/Library/LaunchAgents` con `ProgramArguments` sull'eseguibile e `KeepAlive` a true.
-- **Windows**: Utilità di pianificazione, attività "All'avvio" che esegue il file `.exe`.
+## Export
+Il file va in `Download/area-capture/`:
+- **.zip** (predefinito, consigliato): `segnalazioni_<data>.zip` con `segnalazioni.md` + `img/cattura-01.png` (o `.jpg`).
+  Estrailo nella cartella del progetto e passa il .md al code agent: le immagini vengono lette come immagini.
+- **.md incorporato**: un solo `segnalazioni_<data>.md` con le immagini in base64 (costa molti più token).
 
-## Compilare dai sorgenti
-Serve Go 1.25 o più recente:
-```bash
-go build -o area-capture-server .
-```
+Le immagini sono ridotte a massimo 1568 px sul lato lungo (oltre, i modelli le rimpiccioliscono comunque).
+
+Per ogni cattura il .md contiene: commento, screenshot, URL, titolo, data, viewport,
+devicePixelRatio, scroll, user agent, coordinate dell'area, selettore CSS, tag/id/classi,
+testo ed estratto HTML dell'elemento più piccolo che contiene l'area, più un'intestazione
+con istruzioni per il code agent e una tabella riepilogativa.
+
+## Limiti noti
+- Cattura solo la parte visibile della pagina (niente selezioni oltre lo schermo).
+- Non funziona su pagine `chrome://`, Chrome Web Store e PDF interni.
+- Se in Chrome è attivo "Chiedi dove salvare ogni file", comparirà una finestra per ogni immagine.

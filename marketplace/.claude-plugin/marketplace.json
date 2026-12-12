@@ -1,0 +1,12 @@
+{
+  "name": "area-capture-tools",
+  "description": "Strumenti per lavorare con le segnalazioni dell'estensione Chrome Area Capture",
+  "owner": { "name": "Fabio" },
+  "plugins": [
+    {
+      "name": "area-capture",
+      "source": "./plugins/area-capture",
+      "description": "Legge le segnalazioni UI inviate dall'estensione Area Capture (via Tailscale) e aiuta a correggerle"
+    }
+  ]
+}

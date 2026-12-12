@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <h1>Area Capture</h1>
+  </header>
+  <div class="capture-buttons">
+    <button id="select" class="primary" title="Alt+Shift+S">▭ Cattura area</button>
+    <button id="selectElement" class="primary" title="Alt+Shift+E">⌖ Cattura elemento</button>
+  </div>
+  <button id="record" class="rec-btn" title="Alt+Shift+R">● Registra video</button>
+  <p class="shortcut">Scorciatoie: area <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> · elemento <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd> · video <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd></p>
+
+  <p class="format">Formato immagine:
+    <label class="inline"><input type="radio" name="fmt" value="png" checked> PNG</label>
+    <label class="inline"><input type="radio" name="fmt" value="jpg"> JPG</label>
+  </p>
+
+  <section>
+    <h2>Catture salvate (<span id="count">0</span>)</h2>
+    <ul id="list"></ul>
+    <p id="empty" class="muted">Nessuna cattura. Seleziona un'area della pagina per iniziare.</p>
+  </section>
+
+  <section id="export-box">
+    <h2>Esporta o invia</h2>
+    <label for="note">Note generali (opzionale)</label>
+    <textarea id="note" placeholder="Es. Progetto: sito vetrina, repo frontend/. Priorità: mobile."></textarea>
+    <label class="radio"><input type="radio" name="mode" value="zip" checked> File .zip con .md + immagini in img/ (consigliato)</label>
+    <label class="radio"><input type="radio" name="mode" value="embed"> Un solo file .md con immagini in base64 (molti più token)</label>
+    <div class="row">
+      <button id="clear">Svuota</button>
+      <button id="export">Esporta file</button>
+      <button id="send" class="primary" title="Invia le catture al server Area Capture per Claude Code">Invia a Claude Code</button>
+    </div>
+    <label class="radio small"><input type="checkbox" id="clearAfterSend" checked> Svuota le catture dopo l'invio</label>
+    <p id="status" class="muted"></p>
+  </section>
+
+  <details id="server-box">
+    <summary>Collegamento a Claude Code <span id="server-state" class="pill"></span></summary>
+    <label for="serverConfig">Configurazione del server (JSON stampato dal server all'avvio)</label>
+    <textarea id="serverConfig" class="mono" rows="3" spellcheck="false" autocomplete="off"
+      placeholder='{"url": "http://pc-fabio:7777", "token": "…"}'></textarea>
+    <label for="sender">Il tuo nome (opzionale)</label>
+    <input id="sender" type="text" placeholder="es. Fabio" maxlength="60">
+    <div class="row">
+      <button id="saveServer" class="primary">Salva e prova</button>
+    </div>
+    <p id="server-status" class="muted"></p>
+  </details>
+  <script src="videodb.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

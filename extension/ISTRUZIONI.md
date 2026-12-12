@@ -16,17 +16,19 @@ Claude Code) ed entra nella stessa tailnet. Con MagicDNS attivo puoi usare il no
 es. `http://pc-fabio:7777`, invece dell'IP 100.x.
 
 ## 2. Server (sulla macchina che deve tenere le segnalazioni)
+Usa il server in Go (`area-capture-server-go.zip`): un solo eseguibile, senza Node.
 ```bash
-unzip area-capture-server.zip && cd area-capture-server
-npm install
-npm start
+unzip area-capture-server-go.zip && cd area-capture-server-go/dist
+./area-capture-server-darwin-arm64      # o il file per il tuo sistema
 ```
-Stampa l'indirizzo Tailscale e il **token** (salvato in `~/.area-capture/token.txt`).
-Per tenerlo sempre acceso: `npx pm2 start server.js --name area-capture && npx pm2 save`.
+Al primo avvio crea `area-capture.toml` accanto all'eseguibile (porta, `host = "tailscale"` o
+`"0.0.0.0"`, token) e stampa l'indirizzo e il **token** (salvato in `~/.area-capture/token.txt`).
+Dettagli e avvio automatico nel README del server. Il vecchio server Node (`area-capture-server/`)
+funziona ancora e usa gli stessi dati.
 
 ## 3. Estensione
 Ricarica l'estensione dalla cartella `area-capture` v0.5 (`chrome://extensions` → aggiorna).
-Nel popup: **Collegamento a Claude Code** → indirizzo del server + token → **Salva e prova**.
+Nel popup: **Collegamento a Claude Code** → incolla nel campo **Configurazione del server** la riga JSON `{"url":"…","token":"…"}` che il server stampa all'avvio → **Salva e prova**.
 Poi, dopo le catture: **Invia a Claude Code**.
 
 ## 4. Plugin Claude Code (su ogni macchina dove usi Claude Code)
