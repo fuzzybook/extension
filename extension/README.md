@@ -1,4 +1,4 @@
-# Area Capture → Markdown (v0.7.1)
+# Area Capture → Markdown (v0.8.0)
 
 Estensione Chrome (Manifest V3) per selezionare un'area di una pagina, salvarne l'immagine,
 aggiungere un commento ed esportare tutto in un file Markdown da passare a un code agent.
@@ -34,15 +34,23 @@ aggiungere un commento ed esportare tutto in un file Markdown da passare a un co
 4. Ripeti anche su altre pagine: le catture si accumulano (il numero appare sull'icona).
 5. Dal popup: note generali opzionali → **Esporta file** oppure **Invia a Claude Code**.
 
-## Invia a Claude Code (novità v0.5)
-Invece di scaricare lo zip, le catture vanno al server Area Capture (vedi `area-capture-server`),
+## Invia a Claude Code
+Invece di scaricare lo zip, le catture vanno al server Area Capture (cartella `server/`),
 raggiungibile via Tailscale, e Claude Code le legge con il plugin `area-capture`.
-1. Nel popup apri **Collegamento a Claude Code** e incolla nel campo **Configurazione del server**
-   la riga JSON che il server stampa all'avvio, es. `{"url":"http://pc-fabio:7777","token":"…"}`,
-   poi **Salva e prova**. Chrome chiede il permesso di contattare solo quell'indirizzo.
-2. **Invia a Claude Code** manda tutte le catture con le note generali. Con
-   "Svuota le catture dopo l'invio" attivo, la lista si svuota a invio riuscito.
-3. In Claude Code: `/area-capture:correggi-segnalazioni`.
+Dal server 0.4.0 ogni persona ha un **accesso personale** (token firmato con ruolo e scadenza).
+
+1. **Tester**: l'amministratore ti manda un link come `http://pc-fabio:7777/activate#code=…`.
+   Nel popup apri **Collegamento a Claude Code**, incolla il link intero e premi **Collega**.
+   Chrome chiede il permesso di contattare solo quell'indirizzo; il link vale una volta sola, per 24 ore.
+   Il popup mostra poi con chi sei collegato e fino a quando vale l'accesso.
+2. **Admin**: incolla nello stesso campo il JSON `{"url":…,"token":…}` stampato da
+   `area-capture-server token create --role admin …`.
+3. **Invia a Claude Code** manda tutte le catture con le note generali; l'autore lo ricava il server
+   dal token. Con "Svuota le catture dopo l'invio" attivo, la lista si svuota a invio riuscito.
+4. In Claude Code: `/area-capture:correggi-segnalazioni`.
+
+Errori: link già usato o scaduto → chiedi un nuovo link; troppi tentativi → riprova tra 15 minuti;
+accesso scaduto o revocato → il popup lo segnala e serve un nuovo link. **Scollega** cancella il token salvato.
 
 ## Formato immagine
 Nel popup scegli PNG (predefinito, senza perdita) o JPG (qualità 90%, file più leggeri). Lo screenshot visibile viene ritagliato su un canvas grande quanto la selezione e convertito nel formato scelto.

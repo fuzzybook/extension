@@ -121,13 +121,34 @@ function normalizeUrl(u) {
   return u;
 }
 
-// Legge il JSON {"url": "...", "token": "..."} (accetta anche le chiavi serverUrl/server e serverToken)
+// ---------- Collegamento al server: link di attivazione o JSON {url, token} ----------
+
+// Legge i claim di un JWT (senza verificarli: la verifica la fa il server)
+function jwtClaims(token) {
+  try {
+    const part = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const json = decodeURIComponent(escape(atob(part + '='.repeat((4 - part.length % 4) % 4))));
+    return JSON.parse(json);
+  } catch { return null; }
+}
+
+// Riconosce il link <server>/activate#code=… ; restituisce { base, code } oppure null
+function parseActivationLink(text) {
+  let u;
+  try { u = new URL(text.trim()); } catch { return null; }
+  if (!/^https?:$/.test(u.protocol)) return null;
+  const code = new URLSearchParams(u.hash.replace(/^#/, '')).get('code');
+  if (!/\/activate\/?$/.test(u.pathname)) return null;
+  if (!code) throw new Error('Il link non contiene il codice (manca la parte "#code=…"). Copia il link completo.');
+  const base = u.origin + u.pathname.replace(/\/activate\/?$/, '');
+  return { base, code };
+}
+
+// JSON {"url": "...", "token": "..."} (accetta anche serverUrl/server e serverToken)
 function parseServerConfig(text) {
-  text = (text || '').trim();
-  if (!text) throw new Error('Incolla il JSON con url e token.');
   let cfg;
   try { cfg = JSON.parse(text); } catch {
-    throw new Error('JSON non valido. Formato atteso: {"url": "http://pc-fabio:7777", "token": "…"}');
+    throw new Error('Non è un link di attivazione né un JSON valido. Incolla il link completo, es. http://pc-fabio:7777/activate#code=…');
   }
   if (!cfg || typeof cfg !== 'object' || Array.isArray(cfg)) throw new Error('Il JSON deve essere un oggetto con url e token.');
   const url = normalizeUrl(String(cfg.url ?? cfg.serverUrl ?? cfg.server ?? ''));
@@ -138,7 +159,7 @@ function parseServerConfig(text) {
   return { url, token };
 }
 
-const configText = (url, token) => JSON.stringify({ url, token }, null, 1).replace(/\n\s*/g, ' ');
+const fmtDay = (d) => new Date(d).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' });
 
 function setServerState(kind, text) {
   const el = $('server-state');
@@ -146,14 +167,36 @@ function setServerState(kind, text) {
   el.textContent = text;
 }
 
+// Mostra chi è collegato e quando scade l'accesso
+function showAccount(serverUrl, serverToken, user) {
+  const el = $('account');
+  if (!serverUrl || !serverToken) { el.hidden = true; $('logout').hidden = true; return null; }
+  const c = jwtClaims(serverToken) || {};
+  const username = user?.username || c.username || c.email || '?';
+  const role = user?.role || c.role || '';
+  const exp = user?.expiresAt ? new Date(user.expiresAt) : c.exp ? new Date(c.exp * 1000) : null;
+  const days = exp ? Math.floor((exp - Date.now()) / 86400000) : null;
+  el.hidden = false;
+  $('logout').hidden = false;
+  el.className = 'account' + (days != null && days < 0 ? ' bad' : days != null && days < 7 ? ' warn' : '');
+  let text = `Collegato come ${username}${role ? ` (${role})` : ''} a ${new URL(serverUrl).host}.`;
+  if (days != null && days < 0) text += ` L'accesso è scaduto il ${fmtDay(exp)}: chiedi un nuovo link di attivazione.`;
+  else if (exp) text += ` Accesso valido fino al ${fmtDay(exp)}${days < 7 ? ` (mancano ${days} giorni)` : ''}.`;
+  el.textContent = text;
+  return days != null && days < 0 ? 'expired' : 'ok';
+}
+
 async function loadServer() {
-  const { serverUrl = '', serverToken = '', sender = '', clearAfterSend = true } =
-    await chrome.storage.local.get(['serverUrl', 'serverToken', 'sender', 'clearAfterSend']);
-  $('serverConfig').value = serverUrl || serverToken ? configText(serverUrl, serverToken) : '';
-  $('sender').value = sender;
+  const { serverUrl = '', serverToken = '', serverUser = null, clearAfterSend = true } =
+    await chrome.storage.local.get(['serverUrl', 'serverToken', 'serverUser', 'clearAfterSend']);
   $('clearAfterSend').checked = clearAfterSend;
-  if (!serverUrl || !serverToken) {
+  $('serverConfig').value = '';
+  const st = showAccount(serverUrl, serverToken, serverUser);
+  if (!st) {
     setServerState('off', 'non configurato');
+    $('server-box').open = true;
+  } else if (st === 'expired') {
+    setServerState('err', 'accesso scaduto');
     $('server-box').open = true;
   } else {
     setServerState('off', new URL(serverUrl).host);
@@ -163,36 +206,60 @@ async function loadServer() {
 $('clearAfterSend').addEventListener('change', () =>
   chrome.storage.local.set({ clearAfterSend: $('clearAfterSend').checked }));
 
+async function askPermission(url) {
+  // Permesso di contattare solo quel server (serve un clic dell'utente)
+  const granted = await chrome.permissions.request({ origins: [new URL(url).origin + '/*'] });
+  if (!granted) throw new Error('Permesso negato: senza permesso l\'estensione non può contattare il server.');
+}
+
 $('saveServer').addEventListener('click', async () => {
-  let url, token;
-  try { ({ url, token } = parseServerConfig($('serverConfig').value)); } catch (e) {
+  const text = $('serverConfig').value.trim();
+  const status = $('server-status');
+  try {
+    if (!text) throw new Error('Incolla il link di attivazione ricevuto dall\'amministratore.');
+    const link = parseActivationLink(text);
+    if (link) {
+      await askPermission(link.base);
+      status.textContent = 'Attivazione in corso…';
+      const res = await chrome.runtime.sendMessage({ type: 'AC_ACTIVATE', base: link.base, code: link.code });
+      if (!res?.ok) throw new Error(res?.error || 'attivazione non riuscita');
+    } else {
+      const { url, token } = parseServerConfig(text);
+      await askPermission(url);
+      await chrome.storage.local.set({ serverUrl: url, serverToken: token, serverUser: null });
+    }
+  } catch (e) {
     setServerState('err', 'errore');
-    $('server-status').textContent = e.message;
+    status.textContent = e.message;
     return;
   }
-  $('serverConfig').value = configText(url, token);
-  const origin = new URL(url).origin;
-  // Permesso di contattare solo quel server (richiesto una volta, serve un clic dell'utente)
-  // Salva prima di chiedere il permesso: su alcuni sistemi la richiesta chiude il popup
-  await chrome.storage.local.set({ serverUrl: url, serverToken: token, sender: $('sender').value.trim() });
-  const granted = await chrome.permissions.request({ origins: [origin + '/*'] });
-  if (!granted) { $('server-status').textContent = 'Permesso negato: senza permesso l\'estensione non può contattare il server.'; return; }
-  $('server-status').textContent = 'Verifica in corso…';
+  $('serverConfig').value = '';
+  status.textContent = 'Verifica in corso…';
   const res = await chrome.runtime.sendMessage({ type: 'AC_PING' });
+  await loadServer();
   if (res?.ok) {
     setServerState('ok', 'collegato');
-    $('server-status').textContent = `Collegato a ${res.host} (server ${res.version}). Segnalazioni aperte: ${res.open}.`;
+    status.textContent = res.role === 'admin'
+      ? `Collegato a ${res.host} (server ${res.version}). Segnalazioni aperte: ${res.open}.`
+      : `Collegato (server ${res.version}). Ora puoi inviare le catture.`;
   } else {
     setServerState('err', 'errore');
-    $('server-status').textContent = 'Errore: ' + (res?.error || 'sconosciuto');
+    status.textContent = 'Errore: ' + (res?.error || 'sconosciuto');
   }
+});
+
+$('logout').addEventListener('click', async () => {
+  if (!confirm('Scollegare l\'estensione dal server? Per ricollegarti servirà un nuovo link di attivazione.')) return;
+  await chrome.storage.local.remove(['serverUrl', 'serverToken', 'serverUser']);
+  $('server-status').textContent = 'Scollegato.';
+  loadServer();
 });
 
 $('send').addEventListener('click', async () => {
   const { serverUrl, serverToken } = await chrome.storage.local.get(['serverUrl', 'serverToken']);
   if (!serverUrl || !serverToken) {
     $('server-box').open = true;
-    $('status').textContent = 'Configura prima il collegamento qui sotto.';
+    $('status').textContent = 'Collega prima l\'estensione al server qui sotto (link di attivazione).';
     return;
   }
   $('send').disabled = true;
@@ -206,7 +273,8 @@ $('send').addEventListener('click', async () => {
     load();
   } else {
     $('send').disabled = false;
-    setServerState('err', 'errore');
+    setServerState('err', res?.auth ? 'accesso non valido' : 'errore');
+    if (res?.auth) $('server-box').open = true;
     $('status').textContent = 'Invio non riuscito: ' + (res?.error || 'sconosciuto');
   }
 });

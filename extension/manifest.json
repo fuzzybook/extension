@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Area Capture → Markdown",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "description": "Cattura un'area, un elemento o un video dell'interazione, aggiungi un commento ed esporta in Markdown o invia a Claude Code.",
   "permissions": [
     "activeTab",
