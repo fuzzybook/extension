@@ -209,6 +209,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         return { ok: true };
       case 'AC_EXPORT':
         return await exportReport(msg.mode, msg.note);
+      case 'AC_ACTIVATE':
+        return await activate(msg.base, msg.code);
       case 'AC_PING':
         return await serverFetch('/api/ping', { method: 'GET' });
       case 'AC_SEND':
@@ -289,17 +291,49 @@ async function serverFetch(pathname, init = {}) {
   }
   let body = {};
   try { body = await res.json(); } catch { /* risposta non JSON */ }
-  if (res.status === 401) return { ok: false, error: 'token errato' };
+  if (res.status === 401) {
+    return {
+      ok: false, auth: true,
+      error: 'accesso non valido: il token è scaduto, revocato o sbagliato. Chiedi all\'amministratore un nuovo link di attivazione.'
+    };
+  }
+  if (res.status === 403) return { ok: false, auth: true, error: body.error || 'accesso negato per il tuo ruolo' };
   if (!res.ok) return { ok: false, error: body.error || `HTTP ${res.status}` };
   return { ok: true, ...body };
+}
+
+// Scambia il codice del link di attivazione con il token personale (POST <server>/activate)
+async function activate(base, code) {
+  let res;
+  try {
+    res = await fetch(base.replace(/\/+$/, '') + '/activate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code }),
+      signal: AbortSignal.timeout(15000)
+    });
+  } catch (e) {
+    const why = e?.name === 'TimeoutError' ? 'tempo scaduto' : 'server non raggiungibile';
+    return { ok: false, error: `${why} (${base}). Il server è avviato e Tailscale è connesso?` };
+  }
+  let body = {};
+  try { body = await res.json(); } catch { /* risposta non JSON */ }
+  if (res.status === 400) return { ok: false, error: 'Link non valido, già usato o scaduto (vale una volta sola, per 24 ore). Chiedi un nuovo link all\'amministratore.' };
+  if (res.status === 429) return { ok: false, error: 'Troppi tentativi falliti: riprova tra 15 minuti.' };
+  if (!res.ok || !body.token) return { ok: false, error: body.error || `HTTP ${res.status}` };
+  await chrome.storage.local.set({
+    serverUrl: base.replace(/\/+$/, ''),
+    serverToken: body.token,
+    serverUser: { username: body.username, role: body.role, expiresAt: body.expiresAt }
+  });
+  return { ok: true, username: body.username, role: body.role, expiresAt: body.expiresAt };
 }
 
 async function sendToServer(note, clear) {
   const captures = await getCaptures();
   if (!captures.length) return { ok: false, error: 'nessuna cattura' };
-  const { sender = '' } = await chrome.storage.local.get('sender');
+  // L'autore lo ricava il server dal token personale
   const payload = {
-    from: sender,
     note: note || '',
     captures: await Promise.all(captures.map(async ({ id, ...c }) => {
       if (c.captureMode !== 'video' || !c.video?.id) return c;

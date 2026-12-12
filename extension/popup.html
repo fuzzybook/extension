@@ -43,13 +43,15 @@
 
   <details id="server-box">
     <summary>Collegamento a Claude Code <span id="server-state" class="pill"></span></summary>
-    <label for="serverConfig">Configurazione del server (JSON stampato dal server all'avvio)</label>
+    <p id="account" class="account" hidden></p>
+    <label for="serverConfig">Link di attivazione</label>
     <textarea id="serverConfig" class="mono" rows="3" spellcheck="false" autocomplete="off"
-      placeholder='{"url": "http://pc-fabio:7777", "token": "…"}'></textarea>
-    <label for="sender">Il tuo nome (opzionale)</label>
-    <input id="sender" type="text" placeholder="es. Fabio" maxlength="60">
+      placeholder="http://pc-fabio:7777/activate#code=…"></textarea>
+    <p class="muted small">Incolla il link ricevuto dall'amministratore (vale una volta sola, per 24 ore).
+      Per l'admin va bene anche il JSON <code>{"url": …, "token": …}</code> stampato da <code>token create</code>.</p>
     <div class="row">
-      <button id="saveServer" class="primary">Salva e prova</button>
+      <button id="logout" hidden>Scollega</button>
+      <button id="saveServer" class="primary">Collega</button>
     </div>
     <p id="server-status" class="muted"></p>
   </details>

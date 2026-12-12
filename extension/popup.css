@@ -37,3 +37,7 @@ summary { cursor: pointer; font-weight: 600; font-size: 13px; }
 .rec-btn { width: 100%; margin-top: 8px; background: #fff; border-color: #ef4444; color: #dc2626; font-weight: 600; }
 .rec-btn.on { background: #ef4444; color: #fff; }
 textarea.mono { font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; min-height: 60px; }
+.account { margin: 6px 0; padding: 6px 8px; border-radius: 6px; background: #f1f5f9; font-size: 12px; }
+.account.warn { background: #fef3c7; }
+.account.bad { background: #fee2e2; }
+p.small { font-size: 11px; margin: 4px 0 0; }
